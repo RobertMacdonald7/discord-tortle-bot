@@ -19,15 +19,18 @@ export const data = new SlashCommandBuilder()
   .addUserOption((option) =>
     option.setName("exclude_user_2").setDescription("Select a user to exclude from role assignment").setRequired(false),
   )
+  .addUserOption((option) =>
+    option.setName("exclude_user_3").setDescription("Select a user to exclude from role assignment").setRequired(false),
+  )
   .setContexts(InteractionContextType.Guild);
 
 export async function execute(interaction: Interaction) {
-  console.log(`Running random_roles for guild ${interaction.guildId ?? "DM"}`);
-
   if (!interaction.isChatInputCommand()) {
-    console.warn("Interaction is not a ChatInputCommand");
+    console.warn(`${name}: Interaction is not a ChatInputCommand`);
     return;
   }
+
+  console.log(`Running ${name} for guild ${interaction.guildId ?? "DM"}`);
 
   const excludedUsers = getExcludedUsers(interaction);
   const raidGroupUsers = await getRaidGroup(interaction);

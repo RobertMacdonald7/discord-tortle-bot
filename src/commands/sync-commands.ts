@@ -7,6 +7,7 @@ import {
 } from "discord.js";
 
 import { commandName } from "../config";
+import { commands } from ".";
 import { deployCommands } from "../deploy-commands";
 
 export const name = commandName("sync_commands");
@@ -34,7 +35,7 @@ export async function execute(interaction: Interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    await deployCommands({ guildId: interaction.guildId });
+    await deployCommands({ guildId: interaction.guildId, commands });
   } catch (error) {
     console.error(`Error deploying commands to guild ${interaction.guildId}:`, error);
     await interaction.editReply("Failed to update commands. Check the bot logs for details.");

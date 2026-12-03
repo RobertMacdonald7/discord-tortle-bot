@@ -1,15 +1,8 @@
-import * as randomRoles from "./random-roles";
-import * as flipCoin from "./flip-coin";
-import * as syncCommands from "./sync-commands";
+import type { Interaction, SlashCommandBuilder, SlashCommandOptionsOnlyBuilder } from "discord.js";
 
-export const commands = {
-  [randomRoles.name]: randomRoles,
-  [flipCoin.name]: flipCoin,
-  [syncCommands.name]: syncCommands,
+export type Command = {
+  execute: (interaction: Interaction) => Promise<void>;
+  data: SlashCommandBuilder | SlashCommandOptionsOnlyBuilder;
 };
 
-export function getCommandDisplayNames() {
-  return Object.keys(commands)
-    .map((name) => `'${name}'`)
-    .join(", ");
-}
+export const commands: Record<string, Command> = {};
