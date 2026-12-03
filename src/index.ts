@@ -8,8 +8,6 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
 });
 
-const seenGuilds = new Set();
-
 client.once("clientReady", () => {
   console.log(`Discord bot is ready as ${client.user?.tag}`);
   console.log(`Environment: ${config.ENVIRONMENT}`);
@@ -17,7 +15,11 @@ client.once("clientReady", () => {
 
 client.on("guildCreate", async (guild) => {
   console.log(`Joined guild ${guild.name} (${guild.id})`);
-  await deployCommands({ guildId: guild.id });
+  try {
+    await deployCommands({ guildId: guild.id });
+  } catch (error) {
+    console.error(`Error deploying commands to guild ${guild.id}:`, error);
+  }
 });
 
 client.on("interactionCreate", async (interaction) => {
@@ -30,12 +32,6 @@ client.on("interactionCreate", async (interaction) => {
   console.log(
     `Received command "${interaction.commandName}" (interaction ${interaction.id}) in guild ${guildId ?? "DM"}`,
   );
-
-  if (!!guildId && !seenGuilds.has(guildId)) {
-    seenGuilds.add(guildId);
-    console.log(`Deploying commands on first interaction with guild ${guildId}`);
-    await deployCommands({ guildId });
-  }
 
   const { commandName } = interaction;
   if (commands[commandName as keyof typeof commands]) {
