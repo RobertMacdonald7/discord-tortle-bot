@@ -26,7 +26,7 @@ export async function execute(interaction: Interaction) {
 
   if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
     await interaction.reply({
-      content: "You need the Manage Server permission to update commands in this server.",
+      content: "❌ You need the Manage Server permission to update commands in this server.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -38,9 +38,9 @@ export async function execute(interaction: Interaction) {
     await deployCommands({ guildId: interaction.guildId, commands });
   } catch (error) {
     console.error(`Error deploying commands to guild ${interaction.guildId}:`, error);
-    await interaction.editReply("Failed to update commands. Check the bot logs for details.");
+    await interaction.editReply("❌ Failed to update commands. Check the bot logs for details.");
     return;
   }
 
-  await interaction.editReply("Successfully updated this server's bot commands.");
+  await interaction.editReply("✅ Successfully updated this server's bot commands.");
 }
