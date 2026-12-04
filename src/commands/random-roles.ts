@@ -22,12 +22,12 @@ export const data = new SlashCommandBuilder()
   .setContexts(InteractionContextType.Guild);
 
 export async function execute(interaction: Interaction) {
-  console.log(`Running random_roles for guild ${interaction.guildId ?? "DM"}`);
-
   if (!interaction.isChatInputCommand()) {
-    console.warn("Interaction is not a ChatInputCommand");
+    console.warn(`${name}: Interaction is not a ChatInputCommand`);
     return;
   }
+
+  console.log(`Running ${name} for guild ${interaction.guildId ?? "DM"}`);
 
   const excludedUsers = getExcludedUsers(interaction);
   const raidGroupUsers = await getRaidGroup(interaction);

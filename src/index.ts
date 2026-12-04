@@ -3,12 +3,13 @@ import { Client, GatewayIntentBits } from "discord.js";
 import { commands } from "./commands";
 import { config } from "./config";
 import { deployCommands } from "./deploy-commands";
+import { initializeCommands } from "./commands/commands-initializer";
+
+initializeCommands();
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
 });
-
-const seenGuilds = new Set();
 
 client.once("clientReady", () => {
   console.log(`Discord bot is ready as ${client.user?.tag}`);
@@ -17,7 +18,11 @@ client.once("clientReady", () => {
 
 client.on("guildCreate", async (guild) => {
   console.log(`Joined guild ${guild.name} (${guild.id})`);
-  await deployCommands({ guildId: guild.id });
+  try {
+    await deployCommands({ guildId: guild.id, commands });
+  } catch (error) {
+    console.error(`Error deploying commands to guild ${guild.id}:`, error);
+  }
 });
 
 client.on("interactionCreate", async (interaction) => {
@@ -31,16 +36,14 @@ client.on("interactionCreate", async (interaction) => {
     `Received command "${interaction.commandName}" (interaction ${interaction.id}) in guild ${guildId ?? "DM"}`,
   );
 
-  if (!!guildId && !seenGuilds.has(guildId)) {
-    seenGuilds.add(guildId);
-    console.log(`Deploying commands on first interaction with guild ${guildId}`);
-    await deployCommands({ guildId });
-  }
-
   const { commandName } = interaction;
-  if (commands[commandName as keyof typeof commands]) {
+  const isValidCommand = (name: unknown): name is keyof typeof commands => {
+    return typeof name === "string" && name in commands;
+  };
+
+  if (isValidCommand(commandName)) {
     try {
-      await commands[commandName as keyof typeof commands].execute(interaction);
+      await commands[commandName].execute(interaction);
       console.log(`Command "${commandName}" completed (interaction ${interaction.id})`);
     } catch (error) {
       console.error(`Command "${commandName}" failed (interaction ${interaction.id}):`, error);
