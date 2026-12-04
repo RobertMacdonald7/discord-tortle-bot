@@ -19,9 +19,6 @@ export const data = new SlashCommandBuilder()
   .addUserOption((option) =>
     option.setName("exclude_user_2").setDescription("Select a user to exclude from role assignment").setRequired(false),
   )
-  .addUserOption((option) =>
-    option.setName("exclude_user_3").setDescription("Select a user to exclude from role assignment").setRequired(false),
-  )
   .setContexts(InteractionContextType.Guild);
 
 export async function execute(interaction: Interaction) {
