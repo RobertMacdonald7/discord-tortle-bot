@@ -4,6 +4,8 @@ param tags object
 param environmentId string
 param registryEndpoint string
 param identityId string
+param identityClientId string
+param cosmosEndpoint string
 param discordAppId string
 
 @secure()
@@ -62,6 +64,14 @@ resource bot 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'NODE_ENV'
               value: 'production'
+            }
+            {
+              name: 'COSMOS_ENDPOINT'
+              value: cosmosEndpoint
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: identityClientId
             }
           ]
         }

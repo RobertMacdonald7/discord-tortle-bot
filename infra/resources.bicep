@@ -48,6 +48,66 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   tags: tags
 }
 
+resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
+  name: 'cosmos-tortle-${resourceToken}'
+  location: location
+  tags: tags
+  kind: 'GlobalDocumentDB'
+  properties: {
+    databaseAccountOfferType: 'Standard'
+    enableFreeTier: true
+    disableLocalAuth: true
+    locations: [
+      {
+        locationName: location
+        failoverPriority: 0
+      }
+    ]
+  }
+}
+
+resource database 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases@2024-05-15' = {
+  parent: cosmos
+  name: 'tortle'
+  properties: {
+    resource: {
+      id: 'tortle'
+    }
+    options: {
+      throughput: 400
+    }
+  }
+}
+
+resource assignments 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-05-15' = {
+  parent: database
+  name: 'role-assignments'
+  properties: {
+    resource: {
+      id: 'role-assignments'
+      partitionKey: {
+        paths: [
+          '/guildId'
+        ]
+        kind: 'Hash'
+      }
+    }
+  }
+}
+
+resource cosmosRole 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-05-15' = {
+  parent: cosmos
+  name: guid(cosmos.id, identity.id, 'role-assignments-contributor')
+  properties: {
+    principalId: identity.properties.principalId
+    roleDefinitionId: '${cosmos.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002'
+    scope: '${cosmos.id}/dbs/tortle/colls/role-assignments'
+  }
+  dependsOn: [
+    assignments
+  ]
+}
+
 resource pullRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(registry.id, identity.id, acrPullRoleId)
   scope: registry
@@ -101,12 +161,15 @@ module bot './bot.bicep' = {
     environmentId: environment.id
     registryEndpoint: registry.properties.loginServer
     identityId: identity.id
+    identityClientId: identity.properties.clientId
+    cosmosEndpoint: cosmos.properties.documentEndpoint
     discordAppId: discordAppId
     discordToken: discordToken
     image: botExists ? existingBot!.properties.template.containers[0].image : 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
   }
   dependsOn: [
     pullRole
+    cosmosRole
   ]
 }
 

@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const { APP_ID, DISCORD_TOKEN, NODE_ENV = "development" } = process.env;
+const { APP_ID, DISCORD_TOKEN, COSMOS_ENDPOINT, AZURE_CLIENT_ID, NODE_ENV = "development" } = process.env;
 
 if (!APP_ID || !DISCORD_TOKEN) {
   throw new Error("Missing required environment variables: APP_ID, DISCORD_TOKEN must be set");
@@ -11,10 +11,12 @@ if (!APP_ID || !DISCORD_TOKEN) {
 export const config = {
   APP_ID,
   DISCORD_TOKEN,
+  COSMOS_ENDPOINT,
+  AZURE_CLIENT_ID,
   ENVIRONMENT: NODE_ENV,
 };
 
-function isDevelopment(): boolean {
+export function isDevelopment(): boolean {
   return config.ENVIRONMENT === "development";
 }
 
