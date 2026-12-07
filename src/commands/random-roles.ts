@@ -2,6 +2,8 @@ import { InteractionContextType, SlashCommandBuilder } from "discord.js";
 import type { Interaction, ChatInputCommandInteraction, User } from "discord.js";
 
 import { commandName } from "../config";
+import { saveRoleAssignment } from "../role-assignment-store";
+import type { RoleAssignment, RoleAssignments } from "../role-assignment-store";
 
 export const name = commandName("random_roles");
 
@@ -78,10 +80,21 @@ export async function execute(interaction: Interaction) {
     return;
   }
 
-  await interaction.editReply({
-    content: assignRandomRoles(eligibleUsers, preAssignedUsers),
-  });
+  const assignments = assignRandomRoles(eligibleUsers, preAssignedUsers);
+
+  await interaction.editReply({ content: formatAssignments(assignments) });
   console.log("Sent randomized role assignments");
+
+  void saveRoleAssignment({
+    id: interaction.id,
+    guildId: interaction.guildId ?? "",
+    createdAt: interaction.createdAt.toISOString(),
+    assignments,
+    eligibleUserIds: [...eligibleUsers].map((user) => user.id),
+    excludedUserIds: [...excludedUsers].map((user) => user.id),
+  }).catch((error) => {
+    console.error(`Could not save role assignments for interaction ${interaction.id}:`, error);
+  });
 }
 
 // Shared for all guilds - fine for now since I just use it for my raid group.
@@ -119,26 +132,47 @@ async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<S
   return raidGroup;
 }
 
-function assignRandomRoles(users: Set<User>, preAssignedUsers: Map<PreAssignedRole, User>): string {
+function assignRandomRoles(users: Set<User>, preAssignedUsers: Map<PreAssignedRole, User>): RoleAssignments {
   const shuffledUsers = [...users];
+
   for (let i = shuffledUsers.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledUsers[i], shuffledUsers[j]] = [shuffledUsers[j], shuffledUsers[i]];
   }
 
-  const healBoon1 = preAssignedUsers.get(options.healBoon1) ?? shuffledUsers.shift()!;
-  const dpsBoon1 = preAssignedUsers.get(options.dpsBoon1) ?? shuffledUsers.shift()!;
-  const healBoon2 = preAssignedUsers.get(options.healBoon2) ?? shuffledUsers.shift()!;
-  const dpsBoon2 = preAssignedUsers.get(options.dpsBoon2) ?? shuffledUsers.shift()!;
+  const roles: RoleAssignment["role"][] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
+  return new Map(
+    roles.map((role) => {
+      const user = preAssignedUsers.get(role) ?? shuffledUsers.shift()!;
+      return [
+        role,
+        {
+          userId: user.id,
+          username: user.username,
+          isPreassigned: preAssignedUsers.has(role),
+        },
+      ];
+    }),
+  );
+}
+
+export function formatAssignments(assignments: RoleAssignments): string {
+  function userIdFor(role: RoleAssignment["role"]): string {
+    const assignment = assignments.get(role);
+    if (!assignment) {
+      throw new Error(`Missing assignment for role ${role}`);
+    }
+    return assignment.userId;
+  }
 
   return [
     "Random Roles",
     "",
-    `Heal Boon1: <@${healBoon1.id}>`,
-    `DPS Boon1: <@${dpsBoon1.id}>`,
+    `Heal Boon1: <@${userIdFor(options.healBoon1)}>`,
+    `DPS Boon1: <@${userIdFor(options.dpsBoon1)}>`,
     "",
-    `Heal Boon2: <@${healBoon2.id}>`,
-    `DPS Boon2: <@${dpsBoon2.id}>`,
+    `Heal Boon2: <@${userIdFor(options.healBoon2)}>`,
+    `DPS Boon2: <@${userIdFor(options.dpsBoon2)}>`,
   ].join("\n");
 }
 
