@@ -1,12 +1,16 @@
 import { Box, Card, CardContent, FormControl, InputLabel, MenuItem, Select, Stack, Typography } from "@mui/material";
 
+import type { Environment } from "../../shared/role-assignment.ts";
+
+export type EnvironmentFilter = "all" | Environment;
+
 type Props = {
   recordCount: number;
-  environments: string[];
+  environments: Environment[];
   guilds: string[];
-  environment: string;
+  environment: EnvironmentFilter;
   guild: string;
-  onEnvironmentChange: (value: string) => void;
+  onEnvironmentChange: (value: EnvironmentFilter) => void;
   onGuildChange: (value: string) => void;
 };
 

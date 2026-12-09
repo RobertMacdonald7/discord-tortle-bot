@@ -1,3 +1,5 @@
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import {
   Alert,
@@ -8,26 +10,33 @@ import {
   Chip,
   CircularProgress,
   Container,
+  IconButton,
   Stack,
   TextField,
   Toolbar,
+  Tooltip,
   Typography,
+  useColorScheme,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_RECORD_LIMIT, MAX_RECORD_LIMIT, parseRecordLimit } from "../shared/record-limit.ts";
+import type { RoleAssignmentRecord } from "../shared/role-assignment.ts";
 import { AssignmentHistory } from "./components/AssignmentHistory.tsx";
+import type { EnvironmentFilter } from "./components/Filters.tsx";
 import { Filters } from "./components/Filters.tsx";
 import { PlayerStats } from "./components/PlayerStats.tsx";
 import { SummaryCards } from "./components/SummaryCards.tsx";
-import type { RoleAssignmentRecord } from "../shared/role-assignment.ts";
-import { DEFAULT_RECORD_LIMIT, MAX_RECORD_LIMIT, parseRecordLimit } from "../shared/record-limit.ts";
 import { summarize } from "./data.ts";
 
 export function App() {
+  const { mode, systemMode, setMode } = useColorScheme();
+  const isDark = mode === "dark" || (mode === "system" && systemMode === "dark");
+  const themeAction = `Switch to ${isDark ? "light" : "dark"} mode`;
   const [records, setRecords] = useState<RoleAssignmentRecord[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [guild, setGuild] = useState("all");
-  const [environment, setEnvironment] = useState("all");
+  const [environment, setEnvironment] = useState<EnvironmentFilter>("all");
   const [limitInput, setLimitInput] = useState(String(DEFAULT_RECORD_LIMIT));
   const [loadedLimit, setLoadedLimit] = useState(DEFAULT_RECORD_LIMIT);
   const limit = parseRecordLimit(limitInput);
@@ -83,6 +92,18 @@ export function App() {
               Tortle Bot Data
             </Typography>
             <Chip label="Cosmos DB explorer" size="small" variant="outlined" className="app-badge" />
+            <Tooltip title={themeAction}>
+              <span>
+                <IconButton
+                  aria-label={themeAction}
+                  color="inherit"
+                  disabled={!mode}
+                  onClick={() => setMode(isDark ? "light" : "dark")}
+                >
+                  {isDark ? <LightModeIcon /> : <DarkModeIcon />}
+                </IconButton>
+              </span>
+            </Tooltip>
           </Toolbar>
         </Container>
       </AppBar>

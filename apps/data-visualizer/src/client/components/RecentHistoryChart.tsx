@@ -16,10 +16,6 @@ export function RecentHistoryChart({ records }: { records: RoleAssignmentRecord[
             Runs since last assigned
           </Typography>
         </Stack>
-        <Typography variant="body2" color="text.secondary" className="recent-history-description">
-          Counts newer runs in the selected records, across all selected guilds and environments. Includes
-          pre-assignments; only players assigned in the loaded records are shown.
-        </Typography>
         {players.length === 0 ? (
           <Typography color="text.secondary">No players in the selected records.</Typography>
         ) : (
@@ -32,15 +28,18 @@ export function RecentHistoryChart({ records }: { records: RoleAssignmentRecord[
                     {player.runsSince} {player.runsSince === 1 ? "run" : "runs"}
                   </Typography>
                 </Stack>
-                <svg
-                  role="img"
-                  aria-label={`${player.name}: ${player.runsSince} ${player.runsSince === 1 ? "run" : "runs"} since last assigned`}
-                  className="player-bar"
-                  viewBox="0 0 100 8"
-                  preserveAspectRatio="none"
-                >
-                  <rect className="chart-heal" width={(player.runsSince / max) * 100} height="8" />
-                </svg>
+                <Box className="chart-bar-container">
+                  <svg
+                    role="img"
+                    aria-label={`${player.name}: ${player.runsSince} ${player.runsSince === 1 ? "run" : "runs"} since last assigned`}
+                    className="player-bar"
+                    viewBox="0 0 100 8"
+                    preserveAspectRatio="none"
+                  >
+                    <rect className="chart-bar-track" width="100" height="8" rx="0.5" />
+                    <rect className="chart-heal" width={(player.runsSince / max) * 100} height="8" />
+                  </svg>
+                </Box>
               </Box>
             ))}
           </Stack>

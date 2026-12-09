@@ -7,10 +7,22 @@ import { App } from "./App.tsx";
 import "./styles.css";
 
 const theme = createTheme({
-  palette: {
-    primary: { main: "#416b4b" },
-    secondary: { main: "#526456" },
-    background: { default: "#f7faf4", paper: "#ffffff" },
+  cssVariables: { colorSchemeSelector: "class" },
+  colorSchemes: {
+    light: {
+      palette: {
+        primary: { main: "#416b4b", light: "#eaf3e7" },
+        secondary: { main: "#3f51b5" },
+        background: { default: "#f7faf4", paper: "#ffffff" },
+      },
+    },
+    dark: {
+      palette: {
+        primary: { main: "#91c69d", light: "#2b4032" },
+        secondary: { main: "#a4b1ff" },
+        background: { default: "#101a14", paper: "#1b2820" },
+      },
+    },
   },
   shape: { borderRadius: 12 },
   typography: { fontFamily: "Roboto, Arial, sans-serif" },
@@ -23,7 +35,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing root element.");
 createRoot(root).render(
   <StyledEngineProvider injectFirst>
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={theme} defaultMode="light">
       <CssBaseline />
       <App />
     </ThemeProvider>
