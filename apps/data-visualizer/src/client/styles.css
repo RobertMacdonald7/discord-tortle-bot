@@ -1,0 +1,291 @@
+.MuiButton-root {
+  text-transform: none;
+  border-radius: 20px;
+}
+
+.MuiPaper-root.MuiCard-root {
+  border-color: var(--mui-palette-divider);
+}
+
+.MuiTypography-root.font-bold {
+  font-weight: 700;
+}
+
+.MuiAppBar-root.app-bar {
+  border-bottom: 1px solid var(--mui-palette-divider);
+}
+
+.MuiToolbar-root.app-toolbar {
+  gap: 12px;
+}
+
+.MuiAvatar-root.app-avatar {
+  width: 36px;
+  height: 36px;
+  color: var(--mui-palette-primary-contrastText);
+  background-color: var(--mui-palette-primary-main);
+  font-weight: 700;
+}
+
+.MuiTypography-root.app-brand {
+  flex-grow: 1;
+}
+
+.MuiChip-root.app-badge {
+  display: none;
+}
+
+.MuiContainer-root.app-main {
+  padding-block: 24px;
+}
+
+.MuiStack-root.app-intro {
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 32px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.refresh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.refresh-controls .MuiTextField-root {
+  width: 140px;
+}
+
+.refresh-controls .MuiButton-root {
+  min-height: 40px;
+}
+
+.MuiStack-root.app-loading {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.MuiTypography-root.app-footer {
+  margin-top: 24px;
+}
+
+.MuiCard-root.filters-card {
+  margin-bottom: 24px;
+}
+
+.MuiStack-root.filters-layout {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.MuiStack-root.filters-controls {
+  flex-direction: column;
+  gap: 16px;
+}
+
+.MuiFormControl-root.filters-control {
+  min-width: 180px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.MuiCard-root.summary-card {
+  background-color: var(--mui-palette-primary-light);
+}
+
+.MuiTypography-root.summary-value {
+  margin: 8px 0;
+  font-weight: 700;
+}
+
+.player-stats {
+  margin-bottom: 24px;
+}
+
+.MuiTypography-root.player-stats-heading {
+  margin-bottom: 16px;
+}
+
+.player-stats-charts {
+  display: grid;
+  gap: 24px;
+}
+
+.MuiStack-root.chart-title {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.horizontal-bar-chart-icon {
+  transform: rotate(90deg);
+}
+
+.MuiStack-root.chart-bars {
+  gap: 20px;
+}
+
+.MuiStack-root.chart-bar-heading {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+
+.MuiStack-root.chart-legend {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.MuiStack-root.chart-legend-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.chart-heal {
+  background-color: var(--mui-palette-primary-main);
+  fill: var(--mui-palette-primary-main);
+}
+
+.chart-dps {
+  background-color: var(--mui-palette-secondary-main);
+  fill: var(--mui-palette-secondary-main);
+}
+
+.chart-bar-container {
+  display: flex;
+  align-items: center;
+  height: 12px;
+}
+
+.player-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: visible;
+  user-select: none;
+}
+
+.chart-segment {
+  cursor: default;
+  outline: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 150ms ease;
+}
+
+.chart-bar-track {
+  fill: var(--mui-palette-primary-light);
+}
+
+.chart-segment:hover,
+.chart-segment:focus-visible {
+  transform: scaleY(1.35);
+}
+
+.chart-segment:focus-visible {
+  stroke: var(--mui-palette-text-primary);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-segment {
+    transition: none;
+  }
+}
+
+.MuiStack-root.history-heading {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.MuiTableContainer-root.history-table-paginated {
+  height: 480px;
+  overflow: auto;
+}
+
+.MuiTableCell-root.history-meta {
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.MuiTableRow-root.history-row {
+  cursor: pointer;
+}
+
+.MuiButton-root.history-record-button {
+  padding: 0;
+  min-width: 0;
+  text-align: left;
+}
+
+.history-record-json {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.MuiStack-root.history-assignments {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
+  .MuiChip-root.app-badge {
+    display: inline-flex;
+  }
+
+  .MuiStack-root.app-intro {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .MuiStack-root.filters-controls {
+    flex-direction: row;
+  }
+}
+
+@media (min-width: 900px) {
+  .MuiContainer-root.app-main {
+    padding-block: 40px;
+  }
+
+  .MuiStack-root.filters-layout {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .player-stats-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
