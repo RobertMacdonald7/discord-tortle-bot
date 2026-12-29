@@ -17,16 +17,16 @@
   },
   "author": "LuckyTortle",
   "dependencies": {
-    "@azure/cosmos": "^4.10.3",
+    "@azure/cosmos": "^4.10.4",
     "@azure/identity": "^4.14.1",
-    "discord.js": "^14.27.0",
-    "dotenv": "^18.0.7"
+    "discord.js": "^14.29.0",
+    "dotenv": "^18.0.10"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
-    "prettier": "^3.9.10",
-    "tsdown": "^0.23.1",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "tsdown": "^0.23.13",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
   }
 }
