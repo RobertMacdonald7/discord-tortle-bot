@@ -80,7 +80,7 @@ export function* combinations<T>(items: readonly T[], count: number): Generator<
   if (!Number.isInteger(count) || count < 0 || count > items.length) {
     throw new Error("Invalid count");
   }
-  
+
   if (count === 0) {
     yield [];
     return;
