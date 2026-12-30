@@ -22,8 +22,8 @@ export type RoleAssignmentRecord = {
   assignments: RoleAssignment[];
   eligibleUserIds: string[];
   excludedUserIds: string[];
-  /** Weights of every tracked user after this run, keyed by user ID. */
-  userWeights: Record<string, UserWeights>;
+  /** Weights of every tracked user after this run, keyed by user ID. Absent if they could not be loaded. */
+  userWeights?: Record<string, UserWeights>;
 };
 
 function getContainer() {
@@ -67,9 +67,9 @@ export async function saveRoleAssignment(
     assignments,
   });
   console.log(`Saved role assignment ${record.id} in ${Date.now() - startedAt} ms`);
-  return;
 }
 
+/** Get the latest role assignments that were saved with user weights, newest first. */
 export async function getRoleAssignments({
   guildId,
   limit,
@@ -84,7 +84,7 @@ export async function getRoleAssignments({
     return [];
   }
 
-  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment AND IS_DEFINED(c.userWeights) ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
   const { resources } = await assignmentsContainer()
     .items.query({
       query,

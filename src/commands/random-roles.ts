@@ -4,7 +4,7 @@ import type { Interaction, ChatInputCommandInteraction, User } from "discord.js"
 import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
 import type { RoleAssignment, RoleAssignments } from "../role-assignment-store";
-import { getWeights, updateWeights, type UserWeights } from "../rng/user-weights";
+import { getWeights, initialWeights, updateWeights, type UserWeights } from "../rng/user-weights";
 import { drawWeighted, permutate } from "../rng/rng";
 
 export const name = commandName("random_roles");
@@ -83,12 +83,21 @@ export async function execute(interaction: Interaction) {
     return;
   }
 
-  const weights = await getWeights(interaction.guildId ?? "", raidGroupUsers);
+  let weights: Record<string, UserWeights>;
+  let weightsLoaded = true;
+  try {
+    weights = await getWeights(interaction.guildId ?? "", raidGroupUsers);
+  } catch (error) {
+    console.error(`Could not load weights for interaction ${interaction.id}; using initial weights:`, error);
+    weights = initialWeights(raidGroupUsers);
+    weightsLoaded = false;
+  }
   const assignments = assignRandomRoles(eligibleUsers, preAssignedUsers, weights);
 
   await interaction.editReply({ content: formatAssignments(assignments) });
 
-  const newWeights = updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments);
+  // Saving weights derived from the fallback would overwrite the real ones.
+  const newWeights = weightsLoaded ? updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments) : undefined;
 
   console.log("Sent randomized role assignments");
 

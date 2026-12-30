@@ -8,6 +8,20 @@ export type UserWeights = {
 };
 
 const cachedWeights = new Map<string, Record<string, UserWeights>>();
+
+function initialWeight(): UserWeights {
+  return { overall: 6, heal: 6, dps: 6 };
+}
+
+/**
+ * Get the initial weights for a set of users, for when saved weights are unavailable.
+ * @param users The set of users who need weights.
+ * @returns The weights, keyed by user ID.
+ */
+export function initialWeights(users: ReadonlySet<User>): Record<string, UserWeights> {
+  return Object.fromEntries([...users].map((user) => [user.id, initialWeight()]));
+}
+
 /**
  * Get the weights for a guild, as saved with its latest role assignment.
  * @param guildId The ID of the guild.
@@ -22,13 +36,13 @@ export async function getWeights(guildId: string, users: Set<User>): Promise<Rec
   if (!weights) {
     console.log(`Loading saved weights for guild ${guildId}`);
     const [latestRun] = await getRoleAssignments({ guildId, limit: 1 });
-    // Runs saved before weights were persisted have no userWeights.
+    // There is no latest run if none has been saved with weights yet.
     weights = latestRun?.userWeights ?? {};
     cachedWeights.set(guildId, weights);
   }
 
   for (const user of users) {
-    weights[user.id] ??= { overall: 6, heal: 6, dps: 6 };
+    weights[user.id] ??= initialWeight();
   }
   console.log(`Weights for guild ${guildId}: ${serializeWeights(weights, users)}`);
 
