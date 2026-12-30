@@ -2,13 +2,14 @@ import { CosmosClient } from "@azure/cosmos";
 import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
 
 import { config, isDevelopment } from "./config";
+import type { UserWeights } from "./rng/user-weights";
 
 export type RoleAssignment = {
   role: "heal_boon_1" | "dps_boon_1" | "heal_boon_2" | "dps_boon_2";
   userId: string;
   username: string;
   isPreassigned: boolean;
-  weight?: number;
+  weights?: UserWeights;
 };
 
 export type RoleAssignments = Map<RoleAssignment["role"], Omit<RoleAssignment, "role">>;
@@ -71,17 +72,23 @@ export async function getRoleAssignments({
   guildId,
   limit,
   environment,
+  userId: userId,
 }: {
   guildId: string;
   limit?: number;
   environment?: string;
+  userId?: string;
 }): Promise<RoleAssignmentRecord[]> {
   if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
-    console.warn("COSMOS_ENDPOINT is not set; role assignments will not be saved in development.");
+    console.warn("COSMOS_ENDPOINT is not set; role-assignment history is unavailable in development.");
     return [];
   }
 
-  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const userFilter =
+    userId === undefined
+      ? ""
+      : " AND EXISTS(SELECT VALUE a FROM a IN c.assignments WHERE a.userId = @userId AND a.isPreassigned = false)";
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment${userFilter} ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
   const { resources } = await assignmentsContainer()
     .items.query({
       query,
@@ -89,6 +96,7 @@ export async function getRoleAssignments({
         { name: "@guildId", value: guildId },
         { name: "@environment", value: environment ?? config.ENVIRONMENT },
         { name: "@limit", value: limit ?? 10 },
+        ...(userId === undefined ? [] : [{ name: "@userId", value: userId }]),
       ],
     })
     .fetchAll();

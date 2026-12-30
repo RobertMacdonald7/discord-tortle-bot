@@ -1,8 +1,13 @@
-import { User } from "discord.js";
-import { getRoleAssignments, RoleAssignments } from "../role-assignment-store";
+import type { User } from "discord.js";
+import { getRoleAssignments, type RoleAssignments } from "../role-assignment-store";
 
-const cachedWeights: Map<string, Map<string, number>> = new Map();
+export type UserWeights = {
+  overall: number;
+  heal: number;
+  dps: number;
+};
 
+const cachedWeights = new Map<string, Map<string, UserWeights>>();
 /**
  * Get the weights for each user in a guild based on past role assignments.
  * @param guildId The ID of the guild.
@@ -11,33 +16,40 @@ const cachedWeights: Map<string, Map<string, number>> = new Map();
  *
  * @remarks Interleaved operations are not handled, since I only ever run the command sequentially.
  */
-export async function getWeights(guildId: string, users: Set<User>) {
+export async function getWeights(guildId: string, users: Set<User>): Promise<Map<string, UserWeights>> {
   const cached = cachedWeights.get(guildId);
   const needsRebuild =
     !cached || cached.size !== users.size || [...users].some((user) => !cachedWeights.get(guildId)?.has(user.id));
 
   // Check if we need to rebuild the weights for this guild based on the current users.
-  if (cached && !needsRebuild) {
+  if (!needsRebuild) {
     console.log(`Using cached weights for guild ${guildId}: ${serializeWeights(cached, users)}`);
-    return new Map(cached);
+    return copyWeights(cached);
   }
 
   console.log(`Calculating new weights for guild ${guildId}`);
 
-  // get past 5 runs in ascending order (oldest first).
-  const pastRuns = (await getRoleAssignments({ guildId, limit: 5 })).reverse();
+  // Overall recovery needs five guild runs; category recovery needs each user's last five random assignments.
+  const histories = await Promise.all([
+    getRoleAssignments({ guildId, limit: 5 }),
+    ...[...users].map((user) => getRoleAssignments({ guildId, limit: 5, userId: user.id })),
+  ]);
+  const pastRuns = [...new Map(histories.flat().map((run) => [run.id, run])).values()].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
   console.log(`Retrieved past runs for guild ${guildId}: ${pastRuns.map((run) => run.id).join(", ")}`);
 
   // Simulate the role assignments for the past runs to calculate initial weights.
-  let weights = new Map([...users].map((user) => [user.id, 6]));
+  let weights = createInitialWeights(users);
   for (const run of pastRuns) {
     const assignments = new Map(run.assignments.map((a) => [a.role, a] as const));
     weights = calculateWeightsForRun(weights, users, assignments);
   }
 
   cachedWeights.set(guildId, weights);
+  console.log(`Calculated weights for guild ${guildId}: ${serializeWeights(weights, users)}`);
 
-  return new Map(weights);
+  return copyWeights(weights);
 }
 
 /**
@@ -46,7 +58,7 @@ export async function getWeights(guildId: string, users: Set<User>) {
  * @param users The set of users to update weights for.
  * @param run The role assignments from the latest run.
  */
-export function updateWeights(guildId: string, users: Set<User>, run: RoleAssignments) {
+export function updateWeights(guildId: string, users: Set<User>, run: RoleAssignments): void {
   if (!cachedWeights.has(guildId)) {
     throw new Error("Weights not initialized for this guild");
   }
@@ -55,104 +67,72 @@ export function updateWeights(guildId: string, users: Set<User>, run: RoleAssign
   const currentWeights = cachedWeights.get(guildId)!;
   const newWeights = calculateWeightsForRun(currentWeights, users, run);
   cachedWeights.set(guildId, newWeights);
+  console.log(`Updated weights for guild ${guildId}: ${serializeWeights(newWeights, users)}`);
+}
+
+function copyWeights(weights: ReadonlyMap<string, UserWeights>): Map<string, UserWeights> {
+  return new Map([...weights].map(([userId, weight]) => [userId, { ...weight }]));
+}
+
+function serializeWeights(weights: ReadonlyMap<string, UserWeights>, users: ReadonlySet<User>): string {
+  return [...users]
+    .map((user) => {
+      const weight = weights.get(user.id);
+      if (!weight) throw new Error(`Missing weights for user ${user.id}`);
+      return `${user.username}(overall=${weight.overall}, heal=${weight.heal}, dps=${weight.dps})`;
+    })
+    .join(", ");
+}
+
+function createInitialWeights(users: Set<User>): Map<string, UserWeights> {
+  return new Map([...users].map((user) => [user.id, { overall: 6, heal: 6, dps: 6 }]));
 }
 
 /**
- * Select a specified number of users based on their weights.
- * @param weights The map of user IDs to their weights.
- * @param count The number of users to select.
- * @returns An array of selected users.
- * @throws If there are not enough unique users or if invalid weights are detected.
+ * Calculate the updated weights for each user based on the latest role assignments.
+ * @param currentWeights The current weights for each user.
+ * @param users The set of users to update weights for.
+ * @param run The role assignments from the latest run.
+ * @returns The updated weights for each user.
  */
-export function selectWeightedUsers(weights: Map<string, number>, users: ReadonlySet<User>, count: number): User[] {
-  const userWeights = new Map([...users].map((user) => [user, weights.get(user.id) ?? 6]));
-  const selectedUsers: User[] = [];
+function calculateWeightsForRun(
+  currentWeights: ReadonlyMap<string, UserWeights>,
+  users: Set<User>,
+  run: RoleAssignments,
+): Map<string, UserWeights> {
+  const newWeights = copyWeights(currentWeights);
 
-  if (userWeights.size < count) {
-    throw new Error(`Not enough unique users to select ${count} users`);
-  }
+  for (const user of users) {
+    const userWeights = newWeights.get(user.id);
 
-  if ([...userWeights.values()].some((weight) => !Number.isFinite(weight) || weight <= 0)) {
-    throw new Error(`Invalid weight detected`);
-  }
+    if (!userWeights) {
+      continue;
+    }
 
-  console.log(`Selecting ${count} users based on weights`);
-  while (selectedUsers.length < count) {
-    const totalWeight = userWeights.values().reduce((sum, weight) => sum + weight, 0);
+    userWeights.overall = Math.min(userWeights.overall + 1, 6);
 
-    const rand = Math.random() * totalWeight;
+    for (const [role, assignment] of run) {
+      if (assignment.userId !== user.id || assignment.isPreassigned) {
+        continue;
+      }
 
-    let cursor = 0;
-    for (const [user, weight] of userWeights) {
-      cursor += weight;
-      if (cursor >= rand) {
-        console.log(`Selected user ${user.username} with weight ${weight}`);
-        selectedUsers.push(user);
-        userWeights.delete(user);
-        break;
+      userWeights.overall = 1;
+      switch (role) {
+        case "heal_boon_1":
+        case "heal_boon_2":
+          userWeights.heal = 1;
+          userWeights.dps = Math.min(userWeights.dps + 1, 6);
+          break;
+        case "dps_boon_1":
+        case "dps_boon_2":
+          userWeights.dps = 1;
+          userWeights.heal = Math.min(userWeights.heal + 1, 6);
+          break;
       }
     }
   }
 
-  if (selectedUsers.length !== count) {
-    throw new Error(`Could not select ${count} unique users (found ${selectedUsers.length})`);
-  }
+  console.log(`Calculated new weights for run: ${serializeWeights(newWeights, users)}`);
 
-  shuffle(selectedUsers);
-
-  return selectedUsers;
-}
-
-/**
- * Calculate the updated weights for each user based on the current run of role assignments.
- * @param currentWeights The current weights for each user.
- * @param users The set of users to calculate weights for.
- * @param run The role assignments from the current run.
- * @returns The updated weights for each user.
- */
-function calculateWeightsForRun(
-  currentWeights: ReadonlyMap<string, number>,
-  users: Set<User>,
-  run: RoleAssignments,
-): Map<string, number> {
-  const weights = new Map(currentWeights);
-  for (const user of users) {
-    // Ensure every user has a weight, default to 6 if not present.
-    if (!weights.has(user.id)) {
-      weights.set(user.id, 6);
-    }
-  }
-
-  function isAssigned(userId: string): boolean {
-    const assignment = [...run.values()].find((a) => a.userId === userId);
-    return !!assignment && !assignment.isPreassigned;
-  }
-
-  for (const [userId, weight] of weights.entries()) {
-    if (isAssigned(userId)) {
-      // Reset the weight for users who were assigned in this run.
-      weights.set(userId, 1);
-    } else {
-      // Increment non-assigned users' weights by 1 to account for the new run (maximum weight is 6).
-      weights.set(userId, Math.min(weight + 1, 6));
-    }
-  }
-
-  console.log(
-    `Updated weights for this run: ${serializeWeights(weights, users)}`,
-  );
-  return weights;
-}
-
-function shuffle(array: unknown[]): void {
-  console.log(`Shuffling array of length ${array.length}`);
-
-  for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [array[i], array[j]] = [array[j], array[i]];
-  }
-}
-
-function serializeWeights(weights: Map<string, number>, users: ReadonlySet<User>): string {
-  return [...users].map((u) => `${u.username}(${weights.get(u.id) || 0})`).join(", ");
+  return newWeights;
 }

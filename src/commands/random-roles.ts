@@ -4,7 +4,8 @@ import type { Interaction, ChatInputCommandInteraction, User } from "discord.js"
 import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
 import type { RoleAssignment, RoleAssignments } from "../role-assignment-store";
-import { getWeights, selectWeightedUsers, updateWeights } from "../rng/user-weights";
+import { getWeights, updateWeights, type UserWeights } from "../rng/user-weights";
+import { drawWeighted, permutate } from "../rng/rng";
 
 export const name = commandName("random_roles");
 
@@ -16,7 +17,8 @@ const options = {
   excludeUser1: "exclude_user_1",
   excludeUser2: "exclude_user_2",
 } as const;
-type PreAssignedRole = (typeof options)[keyof typeof options];
+
+export type Role = RoleAssignment["role"];
 
 export const data = new SlashCommandBuilder()
   .setName(name)
@@ -137,24 +139,53 @@ async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<S
   return raidGroup;
 }
 
-function assignRandomRoles(
-  users: Set<User>,
-  preAssignedUsers: Map<PreAssignedRole, User>,
-  weights: Map<string, number>
+export function assignRandomRoles(
+  eligibleUsers: ReadonlySet<User>,
+  preAssignments: ReadonlyMap<Role, User>,
+  userWeights: ReadonlyMap<string, UserWeights>,
 ): RoleAssignments {
-  const roles: RoleAssignment["role"][] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
-  const selectedUsers = selectWeightedUsers(weights, users, roles.length - preAssignedUsers.size);
+  const roles: Role[] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
+  const rolesToAssign = roles.filter((role) => !preAssignments.has(role));
+
+  function weightsFor(user: User): UserWeights {
+    const weights = userWeights.get(user.id);
+    if (!weights) {
+      throw new Error(`Missing weights for user ${user.id}`);
+    }
+    return weights;
+  }
+
+  // First, select one user per open role based on their overall weights.
+  const overallWeights = new Map([...eligibleUsers].map((user) => [user, weightsFor(user).overall]));
+  const selectedUsers = drawWeighted(overallWeights, rolesToAssign.length);
+
+  // Next, weight every way of arranging the selected users across the open roles.
+  const possibleArrangements = new Map(
+    permutate(selectedUsers).map((permutation) => {
+      const weight = rolesToAssign.reduce(
+        (product, role, index) => product * weightsFor(permutation[index])[role.startsWith("heal") ? "heal" : "dps"],
+        1,
+      );
+      return [permutation, weight];
+    }),
+  );
+
+  // Finally, select one of the permutations based on their weights.
+  const [permutation] = drawWeighted(possibleArrangements, 1);
 
   return new Map(
     roles.map((role) => {
-      const user = preAssignedUsers.get(role) ?? selectedUsers.shift()!;
+      const preAssignedUser = preAssignments.get(role);
+      const user = preAssignedUser ?? permutation[rolesToAssign.indexOf(role)];
+      // Pre-assigned users outside the Raid Group have no weights.
+      const weights = userWeights.get(user.id);
       return [
         role,
         {
           userId: user.id,
           username: user.username,
-          isPreassigned: preAssignedUsers.has(role),
-          weight: weights.get(user.id),
+          isPreassigned: preAssignedUser !== undefined,
+          weights: weights && { ...weights },
         },
       ];
     }),
@@ -193,8 +224,8 @@ function getExcludedUsers(interaction: ChatInputCommandInteraction): Set<User> {
   return excludedUsers;
 }
 
-async function getPreAssignedUsers(interaction: ChatInputCommandInteraction): Promise<Map<PreAssignedRole, User>> {
-  const preAssignedUsers: Map<PreAssignedRole, User> = new Map();
+async function getPreAssignedUsers(interaction: ChatInputCommandInteraction): Promise<Map<Role, User>> {
+  const preAssignedUsers: Map<Role, User> = new Map();
 
   const healBoon1 = interaction.options.getUser(options.healBoon1);
   const dpsBoon1 = interaction.options.getUser(options.dpsBoon1);

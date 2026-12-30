@@ -18,7 +18,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
-import type { RoleAssignmentRecord } from "../../shared/role-assignment.ts";
+import { type RoleAssignmentRecord } from "../../shared/role-assignment.ts";
 import { roleLabels } from "../data.ts";
 
 export function AssignmentHistory({ records }: { records: RoleAssignmentRecord[] }) {
@@ -93,7 +93,17 @@ export function AssignmentHistory({ records }: { records: RoleAssignmentRecord[]
                             <Chip
                               key={assignment.role}
                               size="small"
-                              label={`${roleLabels[assignment.role] || assignment.role}: ${assignment.username}${assignment.isPreassigned ? " · pre-assigned" : ""}${assignment.weight !== undefined ? ` · weight: ${assignment.weight}` : ""}`}
+                              label={[
+                                `${roleLabels[assignment.role] || assignment.role}: ${assignment.username}`,
+                                ...(assignment.isPreassigned ? ["pre-assigned"] : []),
+                                ...(assignment.weights
+                                  ? [
+                                      `overall weight: ${assignment.weights.overall}`,
+                                      `Heal weight: ${assignment.weights.heal}`,
+                                      `DPS weight: ${assignment.weights.dps}`,
+                                    ]
+                                  : []),
+                              ].join(" · ")}
                             />
                           ))}
                         </Stack>
