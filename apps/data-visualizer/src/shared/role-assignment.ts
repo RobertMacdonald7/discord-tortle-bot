@@ -24,5 +24,5 @@ export interface RoleAssignmentRecord {
   assignments: RoleAssignment[];
   eligibleUserIds: string[];
   excludedUserIds: string[];
-  userWeights?: Record<string, UserWeights>;
+  weights?: Record<string, UserWeights>;
 }
