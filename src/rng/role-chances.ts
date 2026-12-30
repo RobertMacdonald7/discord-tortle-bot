@@ -1,4 +1,4 @@
-import { permutate } from "./rng";
+import { permutations } from "./rng";
 import type { Role, UserWeights } from "../shared/types";
 
 type RoleCategory = "heal" | "dps";
@@ -8,60 +8,71 @@ interface SelectionGroup {
 }
 
 /**
- * Generates all possible selection groups of players for the given number of roles, along with their probabilities.
+ * Yields each distinct group of selected players and its probability.
+ * Players are drawn without replacement using their overall weights.
  * @param weights The array of user weights.
  * @param numberOfRoles The number of roles to assign.
- * @returns An array of selection groups with player indices and their selection probabilities.
+ * @returns Selection groups with player indices and their selection probabilities.
  */
-function selectionGroups(weights: readonly UserWeights[], numberOfRoles: number): SelectionGroup[] {
-  let groups = new Map<string, SelectionGroup>([["", { playerIndices: [], probability: 1 }]]);
-
-  for (let draw = 0; draw < numberOfRoles; draw++) {
-    const nextGroups = new Map<string, SelectionGroup>();
-    for (const group of groups.values()) {
-      const remainingWeight = weights.reduce(
-        (sum, player, index) => sum + (group.playerIndices.includes(index) ? 0 : player.overall),
-        0,
-      );
-      for (const [index, player] of weights.entries()) {
-        if (group.playerIndices.includes(index)) {
-          continue;
-        }
-
-        const probability = group.probability * (player.overall / remainingWeight);
-        // Different draw orders that select the same players belong to the same group.
-        const playerIndices = [...group.playerIndices, index].sort((a, b) => a - b);
-        const key = playerIndices.join(",");
-        const existing = nextGroups.get(key);
-        if (existing) {
-          existing.probability += probability;
-        } else {
-          nextGroups.set(key, { playerIndices, probability });
-        }
+function* selectionGroups(
+  weights: readonly UserWeights[],
+  numberOfRoles: number,
+  playerIndices: number[] = [],
+  startIndex = 0,
+): Generator<SelectionGroup> {
+  if (playerIndices.length === numberOfRoles) {
+    // Players outside this group remain eligible throughout every draw of this group.
+    const outsideGroupWeight = weights.reduce(
+      (sum, player, index) => sum + (playerIndices.includes(index) ? 0 : player.overall),
+      0,
+    );
+    let probability = 0;
+    // A group can be drawn in multiple orders, so sum the probability of each order.
+    for (const order of permutations(playerIndices)) {
+      let orderProbability = 1;
+      for (const [draw, playerIndex] of order.entries()) {
+        // Previously drawn players are excluded from the denominator.
+        const remainingWeight = order
+          .slice(draw)
+          .reduce((sum, index) => sum + weights[index].overall, outsideGroupWeight);
+        orderProbability *= weights[playerIndex].overall / remainingWeight;
       }
+      probability += orderProbability;
     }
-    groups = nextGroups;
+    yield { playerIndices: [...playerIndices], probability };
+    return;
   }
-  return [...groups.values()];
+
+  // Increasing indices enumerate each group once, regardless of its possible draw orders.
+  for (let index = startIndex; index <= weights.length - (numberOfRoles - playerIndices.length); index++) {
+    playerIndices.push(index);
+    yield* selectionGroups(weights, numberOfRoles, playerIndices, index + 1);
+    playerIndices.pop();
+  }
 }
 
 /**
- * Generates all possible role arrangements for the given players and roles, along with their weights.
+ * Yields each arrangement of selected players across roles and its relative weight.
  * @param playerIndices The indices of the players to arrange.
  * @param weights The array of user weights.
  * @param roles The array of role categories to assign.
- * @returns An array of role arrangements with the assigned players and their corresponding weights.
+ * @returns Role arrangements with the assigned players and their corresponding weights.
  */
-function roleArrangements(playerIndices: number[], weights: readonly UserWeights[], roles: readonly RoleCategory[]) {
-  return permutate(playerIndices).map((players) => ({
-    players,
-    weight: roles.reduce((product, role, index) => product * weights[players[index]][role], 1),
-  }));
+function* roleArrangements(playerIndices: number[], weights: readonly UserWeights[], roles: readonly RoleCategory[]) {
+  for (const players of permutations(playerIndices)) {
+    yield {
+      players,
+      // The assignment draw weights an arrangement by the product of its players' role weights.
+      weight: roles.reduce((product, role, index) => product * weights[players[index]][role], 1),
+    };
+  }
 }
 
 /**
- * Calculates each eligible user's pre-run chance of being assigned each role category.
+ * Calculates each eligible user's pre-run chance of receiving each role category.
+ * First, players are drawn using overall weights; then they are assigned roles using category weights.
  * Pass only open roles and eligible users; preassigned users are not part of the random draw.
+ * Category chances are individual probabilities, so their sum equals the number of open roles in that category.
  */
 export function roleSelectionChances<T>(
   userWeights: ReadonlyMap<T, UserWeights>,
@@ -85,24 +96,36 @@ export function roleSelectionChances<T>(
 
   const chances = new Map<T, Record<RoleCategory, number>>(entries.map(([user]) => [user, { heal: 0, dps: 0 }]));
   const weights = entries.map(([, userWeight]) => userWeight);
-  const roles: RoleCategory[] = openRoles.map((role) => (role.startsWith("heal") ? "heal" : "dps"));
+  const roleCategories: RoleCategory[] = openRoles.map((role) => (role.startsWith("heal") ? "heal" : "dps"));
 
-  for (const group of selectionGroups(weights, roles.length)) {
-    const arrangements = roleArrangements(group.playerIndices, weights, roles);
-    const totalWeight = arrangements.reduce((sum, arrangement) => sum + arrangement.weight, 0);
-    if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+  for (const group of selectionGroups(weights, roleCategories.length)) {
+    const arrangementWeightsByPlayer = new Map(group.playerIndices.map((index) => [index, { heal: 0, dps: 0 }]));
+    let totalArrangementWeight = 0;
+
+    // Accumulate the weights of arrangements assigning each player to each category.
+    for (const arrangement of roleArrangements(group.playerIndices, weights, roleCategories)) {
+      totalArrangementWeight += arrangement.weight;
+      for (const [index, role] of roleCategories.entries()) {
+        const categoryWeights = arrangementWeightsByPlayer.get(arrangement.players[index]);
+        if (!categoryWeights) {
+          throw new Error("Missing user role weights");
+        }
+        categoryWeights[role] += arrangement.weight;
+      }
+    }
+    if (!Number.isFinite(totalArrangementWeight) || totalArrangementWeight <= 0) {
       throw new Error("Invalid total role assignment weight");
     }
 
-    for (const arrangement of arrangements) {
-      const probability = group.probability * (arrangement.weight / totalWeight);
-      for (const [index, role] of roles.entries()) {
-        const chance = chances.get(entries[arrangement.players[index]][0]);
-        if (!chance) {
-          throw new Error("Missing user role chances");
-        }
-        chance[role] += probability;
+    // Divide by the total arrangement weight to get P(category | group).
+    // P(group and category) = P(group) * P(category | group); add it across groups.
+    for (const [index, categoryWeights] of arrangementWeightsByPlayer) {
+      const chance = chances.get(entries[index][0]);
+      if (!chance) {
+        throw new Error("Missing user role chances");
       }
+      chance.heal += group.probability * (categoryWeights.heal / totalArrangementWeight);
+      chance.dps += group.probability * (categoryWeights.dps / totalArrangementWeight);
     }
   }
   return chances;

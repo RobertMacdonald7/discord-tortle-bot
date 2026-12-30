@@ -1,4 +1,6 @@
-export type Role = "heal_boon_1" | "dps_boon_1" | "heal_boon_2" | "dps_boon_2";
+export const roles = ["heal_boon_1", "dps_boon_1", "heal_boon_2", "dps_boon_2"] as const;
+
+export type Role = (typeof roles)[number];
 
 export interface UserWeights {
   overall: number;
