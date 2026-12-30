@@ -46,22 +46,16 @@ export function drawWeighted<T>(weights: ReadonlyMap<T, number>, numberOfDraws: 
  * @returns An array of all possible permutations of the input items.
  */
 export function permutate<T>(items: readonly T[]): T[][] {
-  const permutations: T[][] = [];
-
-  backtrack(items, [], permutations);
-
-  return permutations;
+  return [...permutations(items)];
 }
 
-/**
- * Helper function for generating permutations using recursive backtracking.
- * @param items The array of items to permutate.
- * @param currentPermutation The current permutation being constructed.
- * @param results The array to store all generated permutations.
- */
-function backtrack<T>(items: readonly T[], currentPermutation: T[], results: T[][]): void {
+export function* permutations<T>(items: readonly T[]): Generator<T[]> {
+  yield* backtrack(items, []);
+}
+
+function* backtrack<T>(items: readonly T[], currentPermutation: T[]): Generator<T[]> {
   if (currentPermutation.length === items.length) {
-    results.push([...currentPermutation]);
+    yield [...currentPermutation];
     return;
   }
 
@@ -71,7 +65,7 @@ function backtrack<T>(items: readonly T[], currentPermutation: T[], results: T[]
     }
 
     currentPermutation.push(item);
-    backtrack(items, currentPermutation, results);
+    yield* backtrack(items, currentPermutation);
     currentPermutation.pop();
   }
 }

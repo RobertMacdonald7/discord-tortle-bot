@@ -5,8 +5,16 @@ import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
 import { getWeights, initialWeights, updateWeights } from "../rng/user-weights";
 import { drawWeighted, permutate } from "../rng/rng";
-import type { UserWeights, RoleAssignment, RoleAssignments, Role, Assignment } from "../shared/types";
+import {
+  roles,
+  type UserWeights,
+  type RoleAssignment,
+  type RoleAssignments,
+  type Role,
+  type Assignment,
+} from "../shared/types";
 import { roleSelectionChances } from "../rng/role-chances";
+import { getRaidGroup } from "../shared/raid-group";
 
 export const name = commandName("random_roles");
 
@@ -69,6 +77,9 @@ export async function execute(interaction: Interaction) {
   }
 
   const raidGroupUsers = await getRaidGroup(interaction);
+  if (!raidGroupUsers) {
+    return;
+  }
   const eligibleUsers = raidGroupUsers.difference(excludedUsers).difference(new Set(preAssignedUsers.values()));
   console.log(
     `Eligible users: ${eligibleUsers.size}. Excluded users: ${excludedUsers.size}. Pre-assigned users: ${preAssignedUsers.size}. Raid Group users: ${raidGroupUsers.size}`,
@@ -114,47 +125,11 @@ export async function execute(interaction: Interaction) {
   });
 }
 
-// Shared for all guilds - fine for now since I just use it for my raid group.
-const raidGroup = new Set<User>();
-
-async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<Set<User>> {
-  if (raidGroup.size > 0) {
-    console.log(`Using cached Raid Group members (${raidGroup.size})`);
-    return raidGroup;
-  }
-
-  const guild = interaction.guild;
-  if (!guild) {
-    console.warn("Cannot fetch Raid Group members outside a guild");
-    return raidGroup;
-  }
-
-  console.log(`Fetching role members for guild ${guild.id}`);
-  await guild?.members.fetch();
-  const role = guild?.roles.cache.find((r) => r.name === "Raid Group");
-
-  if (!role) {
-    console.warn(`Role "Raid Group" was not found in guild ${guild.id}`);
-    await interaction.editReply({
-      content: `❌ Role "Raid Group" was not found in guild ${guild.id}`,
-    });
-    throw new Error(`Role "Raid Group" not found in guild ${guild.id}`);
-  }
-
-  for (const member of role.members.values()) {
-    raidGroup.add(member.user);
-  }
-  console.log(`Found ${raidGroup.size} Raid Group member(s)`);
-
-  return raidGroup;
-}
-
-export function assignRandomRoles(
+function assignRandomRoles(
   eligibleUsers: ReadonlySet<User>,
   preAssignments: ReadonlyMap<Role, User>,
   userWeights: Readonly<Record<string, UserWeights>>,
 ): RoleAssignments {
-  const roles: Role[] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
   const rolesToAssign = roles.filter((role) => !preAssignments.has(role));
 
   function weightsFor(user: User): UserWeights {
