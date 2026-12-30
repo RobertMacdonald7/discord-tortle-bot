@@ -2,7 +2,7 @@ import { CosmosClient } from "@azure/cosmos";
 import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
 
 import { config, isDevelopment } from "./config";
-import type { UserWeights, RoleAssignments , RoleAssignment } from "./shared/types";
+import type { UserWeights, RoleAssignments, RoleAssignment } from "./shared/types";
 
 interface RoleAssignmentRecord {
   id: string;
@@ -73,7 +73,7 @@ export async function getRoleAssignments({
     return [];
   }
 
-  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment AND IS_DEFINED(c.userWeights) ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment AND IS_DEFINED(c.weights) ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
   const { resources } = await assignmentsContainer()
     .items.query({
       query,

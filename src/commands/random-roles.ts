@@ -94,7 +94,7 @@ export async function execute(interaction: Interaction) {
 
   await interaction.editReply({ content: formatAssignments(assignments) });
 
-  // Saving weights derived from the fallback would overwrite the real ones.
+  // Only persist updated weights if they were successfully loaded.
   const newWeights = weightsLoaded ? updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments) : undefined;
 
   console.log("Sent randomized role assignments");
