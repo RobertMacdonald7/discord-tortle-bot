@@ -6,7 +6,7 @@ import { roles } from "../shared/types";
 import { getRaidGroup } from "../shared/raid-group";
 import { commandName } from "../config";
 
-export const name = commandName("random-roles-odds");
+export const name = commandName("random_roles_odds");
 
 export const data = new SlashCommandBuilder()
   .setName(name)
