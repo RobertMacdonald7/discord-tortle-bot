@@ -18,7 +18,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
-import type { RoleAssignmentRecord } from "../../shared/role-assignment.ts";
+import { type RoleAssignmentRecord } from "../../shared/role-assignment.ts";
 import { roleLabels } from "../data.ts";
 
 export function AssignmentHistory({ records }: { records: RoleAssignmentRecord[] }) {

@@ -3,10 +3,10 @@ import type { Command } from "./commands";
 
 import { config } from "./config";
 
-type DeployCommandsProps = {
+interface DeployCommandsProps {
   guildId: string;
   commands: Record<string, Command>;
-};
+}
 
 const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
 

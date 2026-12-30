@@ -2,17 +2,9 @@ import { CosmosClient } from "@azure/cosmos";
 import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
 
 import { config, isDevelopment } from "./config";
+import type { UserWeights, RoleAssignments, RoleAssignment } from "./shared/types";
 
-export type RoleAssignment = {
-  role: "heal_boon_1" | "dps_boon_1" | "heal_boon_2" | "dps_boon_2";
-  userId: string;
-  username: string;
-  isPreassigned: boolean;
-};
-
-export type RoleAssignments = Map<RoleAssignment["role"], Omit<RoleAssignment, "role">>;
-
-export type RoleAssignmentRecord = {
+interface RoleAssignmentRecord {
   id: string;
   guildId: string;
   environment: string;
@@ -20,7 +12,11 @@ export type RoleAssignmentRecord = {
   assignments: RoleAssignment[];
   eligibleUserIds: string[];
   excludedUserIds: string[];
-};
+  /** The user weights before this role assignment */
+  previousWeights?: Record<string, UserWeights>;
+  /** The updated weights after this role assignment */
+  weights?: Record<string, UserWeights>;
+}
 
 function getContainer() {
   const endpoint = config.COSMOS_ENDPOINT;
@@ -48,10 +44,10 @@ function assignmentsContainer() {
 
 export async function saveRoleAssignment(
   record: Omit<RoleAssignmentRecord, "assignments" | "environment"> & { assignments: RoleAssignments },
-): Promise<boolean> {
+): Promise<void> {
   if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
     console.warn("COSMOS_ENDPOINT is not set; role assignments will not be saved in development.");
-    return false;
+    return;
   }
 
   const assignments = [...record.assignments].map(([role, assignment]) => ({ role, ...assignment }));
@@ -63,5 +59,33 @@ export async function saveRoleAssignment(
     assignments,
   });
   console.log(`Saved role assignment ${record.id} in ${Date.now() - startedAt} ms`);
-  return true;
+}
+
+/** Get the latest role assignments that were saved with user weights, newest first. */
+export async function getRoleAssignments({
+  guildId,
+  limit,
+  environment,
+}: {
+  guildId: string;
+  limit?: number;
+  environment?: string;
+}): Promise<RoleAssignmentRecord[]> {
+  if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
+    console.warn("COSMOS_ENDPOINT is not set; role-assignment history is unavailable in development.");
+    return [];
+  }
+
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment AND IS_DEFINED(c.weights) ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const { resources } = await assignmentsContainer()
+    .items.query({
+      query,
+      parameters: [
+        { name: "@guildId", value: guildId },
+        { name: "@environment", value: environment ?? config.ENVIRONMENT },
+        { name: "@limit", value: limit ?? 10 },
+      ],
+    })
+    .fetchAll();
+  return resources as RoleAssignmentRecord[];
 }

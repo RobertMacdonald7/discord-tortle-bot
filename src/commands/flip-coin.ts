@@ -1,4 +1,5 @@
-import { Interaction, InteractionContextType, SlashCommandBuilder } from "discord.js";
+import type { Interaction } from "discord.js";
+import { InteractionContextType, SlashCommandBuilder } from "discord.js";
 
 import { commandName } from "../config";
 
