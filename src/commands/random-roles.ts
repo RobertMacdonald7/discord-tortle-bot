@@ -5,7 +5,7 @@ import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
 import { getWeights, initialWeights, updateWeights } from "../rng/user-weights";
 import { drawWeighted, permutate } from "../rng/rng";
-import type { UserWeights, RoleAssignment, RoleAssignments, Role } from "../shared/types";
+import type { UserWeights, RoleAssignment, RoleAssignments, Role, Assignment } from "../shared/types";
 
 export const name = commandName("random_roles");
 
@@ -194,7 +194,7 @@ export function assignRandomRoles(
           username: user.username,
           isPreassigned: preAssignedUser !== undefined,
           weights: weights && { ...weights },
-        },
+        } satisfies Assignment,
       ];
     }),
   ) satisfies RoleAssignments;
