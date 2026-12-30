@@ -75,12 +75,12 @@ export function* permutations<T>(items: readonly T[]): Generator<T[]> {
  * @param items The array of items to choose from.
  * @param count The number of items to select in each combination.
  * @returns A generator yielding all possible combinations of the specified count from the input items.
- * @returns 
  */
 export function* combinations<T>(items: readonly T[], count: number): Generator<T[]> {
-  if (count < 0 || count > items.length) {
+  if (!Number.isInteger(count) || count < 0 || count > items.length) {
     throw new Error("Invalid count");
   }
+  
   if (count === 0) {
     yield [];
     return;

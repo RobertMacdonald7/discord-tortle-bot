@@ -38,7 +38,7 @@ function drawOrderProbability(
 }
 
 /**
- * Accumulates the probability weight of a specific role assignment for a given draw order.
+ * Accumulates the weight of a specific role assignment for a given draw order.
  * Updates the role weights for each player in the provided map.
  * @param order The order in which players are drawn.
  * @param weights The array of user weights.
@@ -46,7 +46,7 @@ function drawOrderProbability(
  * @param roleWeightsByPlayer A map of player indices to their accumulated role weights.
  * @returns The weight of the current role assignment.
  */
-function accumulateRoleAssignmentProbability(
+function accumulateRoleAssignmentWeight(
   order: readonly number[],
   weights: readonly UserWeights[],
   roles: readonly RoleCategory[],
@@ -71,7 +71,7 @@ function accumulateRoleAssignmentProbability(
  * Players are drawn without replacement using their overall weights.
  * @param weights The array of user weights.
  * @param roles The categories of the roles to assign.
- * @returns Selection groups with player indices and their selection probabilities.
+ * @returns Selection groups with their probabilities, role weights by player, and total role assignment weight.
  */
 function* groupCombinationProbabilities(
   weights: readonly UserWeights[],
@@ -96,7 +96,7 @@ function* groupCombinationProbabilities(
     // Iterate over all permutations of the current combination to account for different draw orders.
     for (const order of permutations(combination)) {
       probability += drawOrderProbability(order, weights, outsideGroupWeight);
-      totalRoleAssignmentWeight += accumulateRoleAssignmentProbability(order, weights, roles, roleWeightsByPlayer);
+      totalRoleAssignmentWeight += accumulateRoleAssignmentWeight(order, weights, roles, roleWeightsByPlayer);
     }
 
     yield { probability, roleWeightsByPlayer, totalRoleAssignmentWeight };
