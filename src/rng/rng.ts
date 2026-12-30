@@ -66,7 +66,9 @@ function backtrack<T>(items: readonly T[], currentPermutation: T[], results: T[]
   }
 
   for (const item of items) {
-    if (currentPermutation.includes(item)) continue;
+    if (currentPermutation.includes(item)) {
+      continue;
+    }
 
     currentPermutation.push(item);
     backtrack(items, currentPermutation, results);

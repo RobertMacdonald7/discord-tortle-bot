@@ -53,7 +53,7 @@ export async function getWeights(guildId: string, users: Set<User>): Promise<Rec
  */
 export function updateWeights(guildId: string, users: Set<User>, run: RoleAssignments): Record<string, UserWeights> {
   const currentWeights = cachedWeights.get(guildId);
-  
+
   if (!currentWeights) {
     throw new Error("Weights not initialized for this guild");
   }
@@ -70,7 +70,9 @@ function serializeWeights(weights: Readonly<Record<string, UserWeights>>, users:
   return [...users]
     .map((user) => {
       const weight = weights[user.id];
-      if (!weight) throw new Error(`Missing weights for user ${user.id}`);
+      if (!weight) {
+        throw new Error(`Missing weights for user ${user.id}`);
+      }
       return `${user.username}(overall=${weight.overall}, heal=${weight.heal}, dps=${weight.dps})`;
     })
     .join(", ");

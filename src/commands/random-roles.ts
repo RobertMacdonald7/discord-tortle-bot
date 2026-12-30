@@ -6,6 +6,7 @@ import { saveRoleAssignment } from "../role-assignment-store";
 import { getWeights, initialWeights, updateWeights } from "../rng/user-weights";
 import { drawWeighted, permutate } from "../rng/rng";
 import type { UserWeights, RoleAssignment, RoleAssignments, Role, Assignment } from "../shared/types";
+import { roleSelectionChances } from "../rng/role-chances";
 
 export const name = commandName("random_roles");
 
@@ -106,6 +107,7 @@ export async function execute(interaction: Interaction) {
     assignments,
     eligibleUserIds: [...eligibleUsers].map((user) => user.id),
     excludedUserIds: [...excludedUsers].map((user) => user.id),
+    previousWeights: weightsLoaded ? weights : undefined,
     weights: newWeights,
   }).catch((error) => {
     console.error(`Could not save role assignments for interaction ${interaction.id}:`, error);
@@ -163,6 +165,11 @@ export function assignRandomRoles(
     return weights;
   }
 
+  const chances = roleSelectionChances(
+    new Map([...eligibleUsers].map((user) => [user, weightsFor(user)])),
+    rolesToAssign,
+  );
+
   // First, select one user per open role based on their overall weights.
   const weightedUsers = new Map([...eligibleUsers].map((user) => [user, weightsFor(user).overall]));
   const selectedUsers = drawWeighted(weightedUsers, rolesToAssign.length);
@@ -185,14 +192,22 @@ export function assignRandomRoles(
     roles.map((role) => {
       const preAssignedUser = preAssignments.get(role);
       const user = preAssignedUser ?? permutation[rolesToAssign.indexOf(role)];
+
       // Pre-assigned users outside the Raid Group have no weights.
       const weights = userWeights[user.id];
+      const chance = preAssignedUser ? undefined : chances.get(user)?.[role.startsWith("heal") ? "heal" : "dps"];
+
+      if (!preAssignedUser && chance === undefined) {
+        throw new Error(`Missing role selection chance for user ${user.id}`);
+      }
+
       return [
         role,
         {
           userId: user.id,
           username: user.username,
           isPreassigned: preAssignedUser !== undefined,
+          chance,
           weights: weights && { ...weights },
         } satisfies Assignment,
       ];
@@ -209,14 +224,28 @@ export function formatAssignments(assignments: RoleAssignments): string {
     return assignment.userId;
   }
 
+  function chanceFor(role: RoleAssignment["role"]): string {
+    const assignment = assignments.get(role);
+    if (!assignment) {
+      throw new Error(`Missing assignment for role ${role}`);
+    }
+    if (assignment.isPreassigned) {
+      return "Preassigned";
+    }
+    if (assignment.chance === undefined) {
+      throw new Error(`Missing role selection chance for user ${assignment.userId}`);
+    }
+    return `${(assignment.chance * 100).toFixed(2)}%`;
+  }
+
   return [
     "Random Roles",
     "",
-    `Heal Boon1: <@${userIdFor(options.healBoon1)}>`,
-    `DPS Boon1: <@${userIdFor(options.dpsBoon1)}>`,
+    `Heal Boon1: <@${userIdFor(options.healBoon1)}> (${chanceFor(options.healBoon1)})`,
+    `DPS Boon1: <@${userIdFor(options.dpsBoon1)}> (${chanceFor(options.dpsBoon1)})`,
     "",
-    `Heal Boon2: <@${userIdFor(options.healBoon2)}>`,
-    `DPS Boon2: <@${userIdFor(options.dpsBoon2)}>`,
+    `Heal Boon2: <@${userIdFor(options.healBoon2)}> (${chanceFor(options.healBoon2)})`,
+    `DPS Boon2: <@${userIdFor(options.dpsBoon2)}> (${chanceFor(options.dpsBoon2)})`,
   ].join("\n");
 }
 
@@ -226,8 +255,12 @@ function getExcludedUsers(interaction: ChatInputCommandInteraction): Set<User> {
   const excludeUser1 = interaction.options.getUser(options.excludeUser1);
   const excludeUser2 = interaction.options.getUser(options.excludeUser2);
 
-  if (excludeUser1) excludedUsers.add(excludeUser1);
-  if (excludeUser2) excludedUsers.add(excludeUser2);
+  if (excludeUser1) {
+    excludedUsers.add(excludeUser1);
+  }
+  if (excludeUser2) {
+    excludedUsers.add(excludeUser2);
+  }
 
   return excludedUsers;
 }
@@ -240,10 +273,18 @@ async function getPreAssignedUsers(interaction: ChatInputCommandInteraction): Pr
   const healBoon2 = interaction.options.getUser(options.healBoon2);
   const dpsBoon2 = interaction.options.getUser(options.dpsBoon2);
 
-  if (healBoon1) preAssignedUsers.set(options.healBoon1, healBoon1);
-  if (dpsBoon1) preAssignedUsers.set(options.dpsBoon1, dpsBoon1);
-  if (healBoon2) preAssignedUsers.set(options.healBoon2, healBoon2);
-  if (dpsBoon2) preAssignedUsers.set(options.dpsBoon2, dpsBoon2);
+  if (healBoon1) {
+    preAssignedUsers.set(options.healBoon1, healBoon1);
+  }
+  if (dpsBoon1) {
+    preAssignedUsers.set(options.dpsBoon1, dpsBoon1);
+  }
+  if (healBoon2) {
+    preAssignedUsers.set(options.healBoon2, healBoon2);
+  }
+  if (dpsBoon2) {
+    preAssignedUsers.set(options.dpsBoon2, dpsBoon2);
+  }
 
   const users = [...preAssignedUsers.values()];
   if (users.some((user, index, arr) => arr.indexOf(user) !== index)) {

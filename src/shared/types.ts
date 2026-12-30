@@ -14,6 +14,7 @@ export interface Assignment {
   userId: string;
   username: string;
   isPreassigned: boolean;
+  chance?: number;
   weights?: UserWeights;
 }
 
