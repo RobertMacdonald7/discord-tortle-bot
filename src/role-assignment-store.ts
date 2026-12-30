@@ -8,6 +8,7 @@ export type RoleAssignment = {
   userId: string;
   username: string;
   isPreassigned: boolean;
+  weight?: number;
 };
 
 export type RoleAssignments = Map<RoleAssignment["role"], Omit<RoleAssignment, "role">>;
@@ -48,10 +49,10 @@ function assignmentsContainer() {
 
 export async function saveRoleAssignment(
   record: Omit<RoleAssignmentRecord, "assignments" | "environment"> & { assignments: RoleAssignments },
-): Promise<boolean> {
+): Promise<void> {
   if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
     console.warn("COSMOS_ENDPOINT is not set; role assignments will not be saved in development.");
-    return false;
+    return;
   }
 
   const assignments = [...record.assignments].map(([role, assignment]) => ({ role, ...assignment }));
@@ -63,5 +64,33 @@ export async function saveRoleAssignment(
     assignments,
   });
   console.log(`Saved role assignment ${record.id} in ${Date.now() - startedAt} ms`);
-  return true;
+  return;
+}
+
+export async function getRoleAssignments({
+  guildId,
+  limit,
+  environment,
+}: {
+  guildId: string;
+  limit?: number;
+  environment?: string;
+}): Promise<RoleAssignmentRecord[]> {
+  if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
+    console.warn("COSMOS_ENDPOINT is not set; role assignments will not be saved in development.");
+    return [];
+  }
+
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const { resources } = await assignmentsContainer()
+    .items.query({
+      query,
+      parameters: [
+        { name: "@guildId", value: guildId },
+        { name: "@environment", value: environment ?? config.ENVIRONMENT },
+        { name: "@limit", value: limit ?? 10 },
+      ],
+    })
+    .fetchAll();
+  return resources as RoleAssignmentRecord[];
 }

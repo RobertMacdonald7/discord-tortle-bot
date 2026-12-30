@@ -4,6 +4,7 @@ import type { Interaction, ChatInputCommandInteraction, User } from "discord.js"
 import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
 import type { RoleAssignment, RoleAssignments } from "../role-assignment-store";
+import { getWeights, selectWeightedUsers, updateWeights } from "../rng/user-weights";
 
 export const name = commandName("random_roles");
 
@@ -80,9 +81,13 @@ export async function execute(interaction: Interaction) {
     return;
   }
 
-  const assignments = assignRandomRoles(eligibleUsers, preAssignedUsers);
+  const weights = await getWeights(interaction.guildId ?? "", raidGroupUsers);
+  const assignments = assignRandomRoles(eligibleUsers, preAssignedUsers, weights);
 
   await interaction.editReply({ content: formatAssignments(assignments) });
+
+  updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments);
+
   console.log("Sent randomized role assignments");
 
   void saveRoleAssignment({
@@ -132,24 +137,24 @@ async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<S
   return raidGroup;
 }
 
-function assignRandomRoles(users: Set<User>, preAssignedUsers: Map<PreAssignedRole, User>): RoleAssignments {
-  const shuffledUsers = [...users];
-
-  for (let i = shuffledUsers.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffledUsers[i], shuffledUsers[j]] = [shuffledUsers[j], shuffledUsers[i]];
-  }
-
+function assignRandomRoles(
+  users: Set<User>,
+  preAssignedUsers: Map<PreAssignedRole, User>,
+  weights: Map<string, number>
+): RoleAssignments {
   const roles: RoleAssignment["role"][] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
+  const selectedUsers = selectWeightedUsers(weights, users, roles.length - preAssignedUsers.size);
+
   return new Map(
     roles.map((role) => {
-      const user = preAssignedUsers.get(role) ?? shuffledUsers.shift()!;
+      const user = preAssignedUsers.get(role) ?? selectedUsers.shift()!;
       return [
         role,
         {
           userId: user.id,
           username: user.username,
           isPreassigned: preAssignedUsers.has(role),
+          weight: weights.get(user.id),
         },
       ];
     }),

@@ -11,5 +11,6 @@ export type RoleAssignmentRecord = {
     userId: string;
     username: string;
     isPreassigned: boolean;
+    weight?: number;
   }[];
 };

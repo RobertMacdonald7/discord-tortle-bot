@@ -93,7 +93,7 @@ export function AssignmentHistory({ records }: { records: RoleAssignmentRecord[]
                             <Chip
                               key={assignment.role}
                               size="small"
-                              label={`${roleLabels[assignment.role] || assignment.role}: ${assignment.username}${assignment.isPreassigned ? " · pre-assigned" : ""}`}
+                              label={`${roleLabels[assignment.role] || assignment.role}: ${assignment.username}${assignment.isPreassigned ? " · pre-assigned" : ""}${assignment.weight !== undefined ? ` · weight: ${assignment.weight}` : ""}`}
                             />
                           ))}
                         </Stack>
