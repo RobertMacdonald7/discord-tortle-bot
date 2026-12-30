@@ -88,7 +88,7 @@ export async function execute(interaction: Interaction) {
 
   await interaction.editReply({ content: formatAssignments(assignments) });
 
-  updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments);
+  const newWeights = updateWeights(interaction.guildId ?? "", raidGroupUsers, assignments);
 
   console.log("Sent randomized role assignments");
 
@@ -99,6 +99,7 @@ export async function execute(interaction: Interaction) {
     assignments,
     eligibleUserIds: [...eligibleUsers].map((user) => user.id),
     excludedUserIds: [...excludedUsers].map((user) => user.id),
+    userWeights: newWeights,
   }).catch((error) => {
     console.error(`Could not save role assignments for interaction ${interaction.id}:`, error);
   });
@@ -142,13 +143,13 @@ async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<S
 export function assignRandomRoles(
   eligibleUsers: ReadonlySet<User>,
   preAssignments: ReadonlyMap<Role, User>,
-  userWeights: ReadonlyMap<string, UserWeights>,
+  userWeights: Readonly<Record<string, UserWeights>>,
 ): RoleAssignments {
   const roles: Role[] = [options.healBoon1, options.dpsBoon1, options.healBoon2, options.dpsBoon2];
   const rolesToAssign = roles.filter((role) => !preAssignments.has(role));
 
   function weightsFor(user: User): UserWeights {
-    const weights = userWeights.get(user.id);
+    const weights = userWeights[user.id];
     if (!weights) {
       throw new Error(`Missing weights for user ${user.id}`);
     }
@@ -178,7 +179,7 @@ export function assignRandomRoles(
       const preAssignedUser = preAssignments.get(role);
       const user = preAssignedUser ?? permutation[rolesToAssign.indexOf(role)];
       // Pre-assigned users outside the Raid Group have no weights.
-      const weights = userWeights.get(user.id);
+      const weights = userWeights[user.id];
       return [
         role,
         {

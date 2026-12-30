@@ -22,6 +22,8 @@ export type RoleAssignmentRecord = {
   assignments: RoleAssignment[];
   eligibleUserIds: string[];
   excludedUserIds: string[];
+  /** Weights of every tracked user after this run, keyed by user ID. */
+  userWeights: Record<string, UserWeights>;
 };
 
 function getContainer() {
@@ -72,23 +74,17 @@ export async function getRoleAssignments({
   guildId,
   limit,
   environment,
-  userId: userId,
 }: {
   guildId: string;
   limit?: number;
   environment?: string;
-  userId?: string;
 }): Promise<RoleAssignmentRecord[]> {
   if (!config.COSMOS_ENDPOINT && config.ENVIRONMENT === "development") {
     console.warn("COSMOS_ENDPOINT is not set; role-assignment history is unavailable in development.");
     return [];
   }
 
-  const userFilter =
-    userId === undefined
-      ? ""
-      : " AND EXISTS(SELECT VALUE a FROM a IN c.assignments WHERE a.userId = @userId AND a.isPreassigned = false)";
-  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment${userFilter} ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
+  const query = `SELECT * FROM c WHERE c.guildId = @guildId AND c.environment = @environment ORDER BY c.createdAt DESC OFFSET 0 LIMIT @limit`;
   const { resources } = await assignmentsContainer()
     .items.query({
       query,
@@ -96,7 +92,6 @@ export async function getRoleAssignments({
         { name: "@guildId", value: guildId },
         { name: "@environment", value: environment ?? config.ENVIRONMENT },
         { name: "@limit", value: limit ?? 10 },
-        ...(userId === undefined ? [] : [{ name: "@userId", value: userId }]),
       ],
     })
     .fetchAll();
