@@ -1,11 +1,6 @@
 import type { User } from "discord.js";
-import { getRoleAssignments, type RoleAssignments } from "../role-assignment-store";
-
-export type UserWeights = {
-  overall: number;
-  heal: number;
-  dps: number;
-};
+import { getRoleAssignments } from "../role-assignment-store";
+import type { UserWeights, RoleAssignments } from "../shared/types";
 
 const cachedWeights = new Map<string, Record<string, UserWeights>>();
 

@@ -2,19 +2,9 @@ import { CosmosClient } from "@azure/cosmos";
 import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
 
 import { config, isDevelopment } from "./config";
-import type { UserWeights } from "./rng/user-weights";
+import type { UserWeights, RoleAssignments , RoleAssignment } from "./shared/types";
 
-export type RoleAssignment = {
-  role: "heal_boon_1" | "dps_boon_1" | "heal_boon_2" | "dps_boon_2";
-  userId: string;
-  username: string;
-  isPreassigned: boolean;
-  weights?: UserWeights;
-};
-
-export type RoleAssignments = Map<RoleAssignment["role"], Omit<RoleAssignment, "role">>;
-
-export type RoleAssignmentRecord = {
+interface RoleAssignmentRecord {
   id: string;
   guildId: string;
   environment: string;
@@ -22,9 +12,8 @@ export type RoleAssignmentRecord = {
   assignments: RoleAssignment[];
   eligibleUserIds: string[];
   excludedUserIds: string[];
-  /** Weights of every tracked user after this run, keyed by user ID. Absent if they could not be loaded. */
   userWeights?: Record<string, UserWeights>;
-};
+}
 
 function getContainer() {
   const endpoint = config.COSMOS_ENDPOINT;

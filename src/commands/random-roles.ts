@@ -3,9 +3,9 @@ import type { Interaction, ChatInputCommandInteraction, User } from "discord.js"
 
 import { commandName } from "../config";
 import { saveRoleAssignment } from "../role-assignment-store";
-import type { RoleAssignment, RoleAssignments } from "../role-assignment-store";
-import { getWeights, initialWeights, updateWeights, type UserWeights } from "../rng/user-weights";
+import { getWeights, initialWeights, updateWeights } from "../rng/user-weights";
 import { drawWeighted, permutate } from "../rng/rng";
+import type { UserWeights, RoleAssignment, RoleAssignments, Role } from "../shared/types";
 
 export const name = commandName("random_roles");
 
@@ -17,8 +17,6 @@ const options = {
   excludeUser1: "exclude_user_1",
   excludeUser2: "exclude_user_2",
 } as const;
-
-export type Role = RoleAssignment["role"];
 
 export const data = new SlashCommandBuilder()
   .setName(name)
@@ -115,7 +113,7 @@ export async function execute(interaction: Interaction) {
 }
 
 // Shared for all guilds - fine for now since I just use it for my raid group.
-const raidGroup: Set<User> = new Set();
+const raidGroup = new Set<User>();
 
 async function getRaidGroup(interaction: ChatInputCommandInteraction): Promise<Set<User>> {
   if (raidGroup.size > 0) {
@@ -223,7 +221,7 @@ export function formatAssignments(assignments: RoleAssignments): string {
 }
 
 function getExcludedUsers(interaction: ChatInputCommandInteraction): Set<User> {
-  const excludedUsers: Set<User> = new Set();
+  const excludedUsers = new Set<User>();
 
   const excludeUser1 = interaction.options.getUser(options.excludeUser1);
   const excludeUser2 = interaction.options.getUser(options.excludeUser2);
@@ -235,7 +233,7 @@ function getExcludedUsers(interaction: ChatInputCommandInteraction): Set<User> {
 }
 
 async function getPreAssignedUsers(interaction: ChatInputCommandInteraction): Promise<Map<Role, User>> {
-  const preAssignedUsers: Map<Role, User> = new Map();
+  const preAssignedUsers = new Map<Role, User>();
 
   const healBoon1 = interaction.options.getUser(options.healBoon1);
   const dpsBoon1 = interaction.options.getUser(options.dpsBoon1);
