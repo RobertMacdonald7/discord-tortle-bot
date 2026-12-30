@@ -32,7 +32,7 @@ export async function getWeights(guildId: string, users: Set<User>): Promise<Rec
     console.log(`Loading saved weights for guild ${guildId}`);
     const [latestRun] = await getRoleAssignments({ guildId, limit: 1 });
     // There is no latest run if none has been saved with weights yet.
-    weights = latestRun?.userWeights ?? {};
+    weights = latestRun?.weights ?? {};
     cachedWeights.set(guildId, weights);
   }
 

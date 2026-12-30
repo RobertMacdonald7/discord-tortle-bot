@@ -106,7 +106,7 @@ export async function execute(interaction: Interaction) {
     assignments,
     eligibleUserIds: [...eligibleUsers].map((user) => user.id),
     excludedUserIds: [...excludedUsers].map((user) => user.id),
-    userWeights: newWeights,
+    weights: newWeights,
   }).catch((error) => {
     console.error(`Could not save role assignments for interaction ${interaction.id}:`, error);
   });
@@ -164,11 +164,11 @@ export function assignRandomRoles(
   }
 
   // First, select one user per open role based on their overall weights.
-  const overallWeights = new Map([...eligibleUsers].map((user) => [user, weightsFor(user).overall]));
-  const selectedUsers = drawWeighted(overallWeights, rolesToAssign.length);
+  const weightedUsers = new Map([...eligibleUsers].map((user) => [user, weightsFor(user).overall]));
+  const selectedUsers = drawWeighted(weightedUsers, rolesToAssign.length);
 
   // Next, weight every way of arranging the selected users across the open roles.
-  const possibleArrangements = new Map(
+  const weightedPermutations = new Map(
     permutate(selectedUsers).map((permutation) => {
       const weight = rolesToAssign.reduce(
         (product, role, index) => product * weightsFor(permutation[index])[role.startsWith("heal") ? "heal" : "dps"],
@@ -179,7 +179,7 @@ export function assignRandomRoles(
   );
 
   // Finally, select one of the permutations based on their weights.
-  const [permutation] = drawWeighted(possibleArrangements, 1);
+  const [permutation] = drawWeighted(weightedPermutations, 1);
 
   return new Map(
     roles.map((role) => {
@@ -197,7 +197,7 @@ export function assignRandomRoles(
         },
       ];
     }),
-  );
+  ) satisfies RoleAssignments;
 }
 
 export function formatAssignments(assignments: RoleAssignments): string {
