@@ -50,22 +50,55 @@ export function permutate<T>(items: readonly T[]): T[][] {
 }
 
 export function* permutations<T>(items: readonly T[]): Generator<T[]> {
+  function* backtrack<T>(items: readonly T[], currentPermutation: T[]): Generator<T[]> {
+    if (currentPermutation.length === items.length) {
+      yield [...currentPermutation];
+      return;
+    }
+
+    for (const item of items) {
+      if (currentPermutation.includes(item)) {
+        continue;
+      }
+
+      currentPermutation.push(item);
+      yield* backtrack(items, currentPermutation);
+      currentPermutation.pop();
+    }
+  }
+
   yield* backtrack(items, []);
 }
 
-function* backtrack<T>(items: readonly T[], currentPermutation: T[]): Generator<T[]> {
-  if (currentPermutation.length === items.length) {
-    yield [...currentPermutation];
+/**
+ * Generates all possible combinations of the specified count from the input items.
+ * @param items The array of items to choose from.
+ * @param count The number of items to select in each combination.
+ * @returns A generator yielding all possible combinations of the specified count from the input items.
+ */
+export function* combinations<T>(items: readonly T[], count: number): Generator<T[]> {
+  if (!Number.isInteger(count) || count < 0 || count > items.length) {
+    throw new Error("Invalid count");
+  }
+
+  if (count === 0) {
+    yield [];
     return;
   }
 
-  for (const item of items) {
-    if (currentPermutation.includes(item)) {
-      continue;
+  function* backtrack<T>(startIndex: number, items: readonly T[], currentPermutation: T[]): Generator<T[]> {
+    if (currentPermutation.length === count) {
+      yield [...currentPermutation];
+      return;
     }
 
-    currentPermutation.push(item);
-    yield* backtrack(items, currentPermutation);
-    currentPermutation.pop();
+    const remaining = count - currentPermutation.length;
+    for (let i = startIndex; i <= items.length - remaining; i++) {
+      currentPermutation.push(items[i]);
+      yield* backtrack(i + 1, items, currentPermutation);
+      currentPermutation.pop();
+    }
   }
+
+  yield* backtrack(0, items, []);
 }
