@@ -57,12 +57,13 @@ export async function getWeights(guildId: string, users: Set<User>): Promise<Rec
  * @returns The updated weights of every user tracked for the guild.
  */
 export function updateWeights(guildId: string, users: Set<User>, run: RoleAssignments): Record<string, UserWeights> {
-  if (!cachedWeights.has(guildId)) {
+  const currentWeights = cachedWeights.get(guildId);
+  
+  if (!currentWeights) {
     throw new Error("Weights not initialized for this guild");
   }
-  console.log(`Updating weights for guild ${guildId}`);
 
-  const currentWeights = cachedWeights.get(guildId)!;
+  console.log(`Updating weights for guild ${guildId}`);
   const newWeights = calculateWeightsForRun(currentWeights, run);
   cachedWeights.set(guildId, newWeights);
   console.log(`Updated weights for guild ${guildId}: ${serializeWeights(newWeights, users)}`);
